@@ -1,0 +1,17 @@
+{
+  "name": "CHIBI NAIL SALON 管理画面",
+  "short_name": "CHIBI管理",
+  "description": "CHIBI NAIL SALON 管理画面",
+  "lang": "ja",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F2EB",
+  "theme_color": "#52665A",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

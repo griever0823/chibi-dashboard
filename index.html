@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHIBI 管理画面</title>
+<meta name="theme-color" content="#52665A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="CHIBI管理">
+<meta name="description" content="CHIBI NAIL SALON 管理画面">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Hiragino Sans", sans-serif; background: #F7F2EB; color: #333; padding-bottom: 72px; }
+  header { background: #52665A; color: #F7F2EB; padding: 14px 16px; }
+  header h1 { font-size: 17px; font-weight: 600; }
+  header .updated { font-size: 12px; opacity: .8; margin-top: 2px; }
+  main { padding: 14px; max-width: 640px; margin: 0 auto; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .card h2 { font-size: 14px; color: #52665A; margin-bottom: 10px; }
+  .big { font-size: 30px; font-weight: 700; color: #52665A; }
+  .sub { font-size: 13px; color: #777; margin-top: 4px; }
+  .row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+  .row:last-child { border-bottom: none; }
+  .row .name { font-weight: 600; }
+  .row .meta { color: #888; font-size: 12px; }
+  .bar-wrap { background: #eee; border-radius: 6px; height: 10px; margin: 6px 0 10px; overflow: hidden; }
+  .bar { height: 100%; background: #A98A5B; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #e5ddd2; display: flex; }
+  nav button { flex: 1; padding: 14px 0; background: none; border: none; font-size: 14px; color: #999; cursor: pointer; }
+  nav button.active { color: #52665A; font-weight: 700; }
+  .page { display: none; }
+  .page.active { display: block; }
+  #login { max-width: 360px; margin: 60px auto; padding: 0 16px; text-align: center; }
+  #login input { width: 100%; padding: 14px; font-size: 16px; border: 1px solid #ccc; border-radius: 10px; margin: 16px 0 10px; }
+  #login button { width: 100%; padding: 14px; font-size: 16px; background: #52665A; color: #F7F2EB; border: none; border-radius: 10px; cursor: pointer; }
+  #login .err { color: #b33; font-size: 13px; min-height: 18px; margin-top: 8px; }
+  input[type=search] { width: 100%; padding: 12px; font-size: 15px; border: 1px solid #ddd; border-radius: 10px; margin-bottom: 12px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h1 style="color:#52665A;font-size:20px">CHIBI 管理画面</h1>
+  <input id="key" type="password" placeholder="鍵（合言葉）を入力" autocomplete="current-password">
+  <button id="loginBtn">開く</button>
+  <div class="err" id="loginErr"></div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>CHIBI NAIL SALON 管理画面</h1>
+    <div class="updated" id="updated"></div>
+  </header>
+  <main>
+    <section class="page active" id="page-bookings"></section>
+    <section class="page" id="page-sales"></section>
+    <section class="page" id="page-channels"></section>
+    <section class="page" id="page-customers"></section>
+  </main>
+  <nav>
+    <button data-page="bookings" class="active">予約</button>
+    <button data-page="sales">売上</button>
+    <button data-page="channels">媒体別</button>
+    <button data-page="customers">顧客</button>
+  </nav>
+</div>
+
+<script>
+// 窓口URL（静的ホスティング版）: デプロイ済みGAS WebアプリのURL。
+// このURL自体は公開されても、鍵なしではデータは読めない。
+// 鍵はここに書かない。入力した鍵はこの端末のlocalStorageにだけ保存される。
+var API_URL = 'https://script.google.com/macros/s/AKfycbwUP68m2WnlDAhHotMnUC57aCWH2dEAGStih4AeNfnXn97cg2p3b44eTzOxXKHLNDiC/exec';
+
+var data = null;
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function yen(n) { return '¥' + Number(n || 0).toLocaleString('ja-JP'); }
+
+function fetchData(key, cb) {
+  // GAS内（HtmlService）では google.script.run でサーバー関数を直接呼ぶ。
+  // HtmlService内では window.location がサンドボックスURLになり、
+  // 同じURLへのJSONPでは doGet に届かず「通信に失敗しました」になるため。
+  if (window.google && google.script && google.script.run) {
+    var done = false;
+    var timer = setTimeout(function () {
+      if (!done) { done = true; cb(null, '通信がタイムアウトしました'); }
+    }, 30000);
+    google.script.run
+      .withSuccessHandler(function (payload) {
+        if (!done) { done = true; clearTimeout(timer); cb(payload); }
+      })
+      .withFailureHandler(function () {
+        if (!done) { done = true; clearTimeout(timer); cb(null, '通信に失敗しました'); }
+      })
+      .chibiDashGetData(key);
+    return;
+  }
+  // 静的ホスティング用フォールバック: API_URL へJSONPで取りに行く
+  var base = API_URL || window.location.href.split('?')[0];
+  var name = 'chibiCb' + Date.now();
+  var script = document.createElement('script');
+  var timer = setTimeout(function () { cleanup(); cb(null, '通信がタイムアウトしました'); }, 20000);
+  function cleanup() { clearTimeout(timer); delete window[name]; script.remove(); }
+  window[name] = function (payload) { cleanup(); cb(payload); };
+  script.onerror = function () { cleanup(); cb(null, '通信に失敗しました'); };
+  script.src = base + '?action=data&key=' + encodeURIComponent(key) + '&callback=' + name;
+  document.body.appendChild(script);
+}
+
+function render() {
+  document.getElementById('updated').textContent = '更新: ' + data.generatedAt;
+  renderBookings(); renderSales(); renderChannels(); renderCustomers();
+}
+
+function renderBookings() {
+  var list = data.bookings || [];
+  var html = '';
+  if (list.length) {
+    var n = list[0];
+    html += '<div class="card"><h2>次の予約</h2><div class="big">' + esc(n.datetime.slice(5)) + '</div>'
+      + '<div class="sub">' + esc(n.name) + ' 様／' + esc(n.channel) + '／' + yen(n.amount) + '</div>'
+      + '<div class="sub">' + esc(n.menu) + '</div></div>';
+  }
+  html += '<div class="card"><h2>今日から7日間の予約（' + list.length + '件）</h2>';
+  if (!list.length) html += '<div class="sub">予約はありません</div>';
+  list.forEach(function (b) {
+    html += '<div class="row"><div><div class="name">' + esc(b.datetime.slice(5)) + ' ' + esc(b.name) + ' 様</div>'
+      + '<div class="meta">' + esc(b.menu) + '</div></div>'
+      + '<div>' + esc(b.channel) + '<br>' + yen(b.amount) + '</div></div>';
+  });
+  html += '</div>';
+  document.getElementById('page-bookings').innerHTML = html;
+}
+
+function renderSales() {
+  var d = data.dashboard || {};
+  var html = '';
+  if (d.kpi) {
+    html += '<div class="card"><h2>' + esc(d.kpi.month) + 'の売上</h2>'
+      + '<div class="big">' + yen(d.kpi.sales) + '</div>'
+      + '<div class="sub">' + d.kpi.visits + '件／客単価 ' + yen(d.kpi.avg) + '／手数料控除後 ' + yen(d.kpi.afterFee) + '</div></div>';
+  }
+  html += '<div class="card"><h2>月別推移</h2>';
+  (d.months || []).forEach(function (m) {
+    html += '<div class="row"><div class="name">' + esc(m.month) + '</div>'
+      + '<div>' + yen(m.sales) + ' <span class="meta">' + m.visits + '件・控除後 ' + yen(m.afterFee) + '</span></div></div>';
+  });
+  html += '</div>';
+  document.getElementById('page-sales').innerHTML = html;
+}
+
+function renderChannels() {
+  var ch = (data.dashboard && data.dashboard.channels) || [];
+  var total = ch.reduce(function (s, c) { return s + c.sales; }, 0);
+  var fee = ch.reduce(function (s, c) { return s + c.fee; }, 0);
+  var html = '<div class="card"><h2>統合売上（全媒体・全期間）</h2>'
+    + '<div class="big">' + yen(total) + '</div>'
+    + '<div class="sub">手数料合計 ' + yen(fee) + '／控除後 ' + yen(total - fee) + '</div></div>';
+  ch.forEach(function (c) {
+    var pct = total ? Math.round(c.sales / total * 100) : 0;
+    html += '<div class="card"><h2>' + esc(c.channel) + '（構成比 ' + esc(c.share) + '）</h2>'
+      + '<div class="bar-wrap"><div class="bar" style="width:' + pct + '%"></div></div>'
+      + '<div class="row"><div>売上</div><div>' + yen(c.sales) + '</div></div>'
+      + '<div class="row"><div>手数料（' + esc(c.feeRate) + '）</div><div>' + yen(c.fee) + '</div></div>'
+      + '<div class="row"><div>控除後</div><div>' + yen(c.afterFee) + '</div></div></div>';
+  });
+  document.getElementById('page-channels').innerHTML = html;
+}
+
+function renderCustomers() {
+  var d = data.dashboard || {};
+  var html = '';
+  if (d.repeat && d.repeat.rate) {
+    html += '<div class="card"><h2>再来店率</h2><div class="big">' + esc(d.repeat.rate) + '</div>'
+      + '<div class="sub">対象 ' + (d.repeat.target || 0) + '名中 ' + (d.repeat.returned || 0) + '名が2回目来店済み</div></div>';
+  }
+  html += '<input type="search" id="custSearch" placeholder="名前で検索">'
+    + '<div class="card"><h2>顧客一覧（' + (data.customers || []).length + '名）</h2><div id="custList"></div></div>';
+  document.getElementById('page-customers').innerHTML = html;
+  var input = document.getElementById('custSearch');
+  function draw() {
+    var q = input.value.trim();
+    var rows = (data.customers || []).filter(function (c) { return !q || c.name.indexOf(q) >= 0; });
+    document.getElementById('custList').innerHTML = rows.map(function (c) {
+      return '<div class="row"><div><div class="name">' + esc(c.name) + ' 様</div>'
+        + '<div class="meta">' + esc(c.firstChannel) + '／最終来店 ' + esc(c.lastVisit)
+        + (c.upcoming ? '／予約中 ' + c.upcoming + '件' : '') + '</div></div>'
+        + '<div>' + c.totalVisits + '回</div></div>';
+    }).join('') || '<div class="sub">該当なし</div>';
+  }
+  input.addEventListener('input', draw);
+  draw();
+}
+
+document.querySelectorAll('nav button').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('nav button').forEach(function (b) { b.classList.remove('active'); });
+    document.querySelectorAll('.page').forEach(function (p) { p.classList.remove('active'); });
+    btn.classList.add('active');
+    document.getElementById('page-' + btn.dataset.page).classList.add('active');
+  });
+});
+
+function tryLogin(key) {
+  var err = document.getElementById('loginErr');
+  err.textContent = '読み込み中…';
+  fetchData(key, function (payload, message) {
+    if (!payload || payload.error) {
+      err.textContent = message || '鍵が違います';
+      localStorage.removeItem('chibiDashKey');
+      return;
+    }
+    data = payload;
+    localStorage.setItem('chibiDashKey', key);
+    document.getElementById('login').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    render();
+  });
+}
+
+document.getElementById('loginBtn').addEventListener('click', function () {
+  tryLogin(document.getElementById('key').value.trim());
+});
+document.getElementById('key').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') tryLogin(e.target.value.trim());
+});
+
+
+// PWA: Service Worker登録（Android Chromeの「アプリをインストール」条件）
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+
+// 鍵はlocalStorageに保存するので、次回から入力不要。
+// 端末を他人に渡す時はブラウザのサイトデータを消すこと。
+var saved = localStorage.getItem('chibiDashKey');
+if (saved) tryLogin(saved);
+</script>
+</body>
+</html>
