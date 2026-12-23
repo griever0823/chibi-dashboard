@@ -183,7 +183,7 @@ function renderCustomers() {
   var html = '';
   if (d.repeat && d.repeat.rate) {
     html += '<div class="card"><h2>再来店率</h2><div class="big">' + esc(d.repeat.rate) + '</div>'
-      + '<div class="sub">対象 ' + (d.repeat.target || 0) + '名中 ' + (d.repeat.returned || 0) + '名が2回目来店済み</div></div>';
+      + '<div class="sub">（初回から30日経った客）</div></div>';
   }
   html += '<input type="search" id="custSearch" placeholder="名前で検索">'
     + '<div class="card"><h2>顧客一覧（' + (data.customers || []).length + '名）</h2><div id="custList"></div></div>';
