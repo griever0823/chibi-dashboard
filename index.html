@@ -42,12 +42,23 @@
   #login .err { color: #b33; font-size: 13px; min-height: 18px; margin-top: 8px; }
   input[type=search] { width: 100%; padding: 12px; font-size: 15px; border: 1px solid #ddd; border-radius: 10px; margin-bottom: 12px; }
   .hidden { display: none; }
+  header .head-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .lang-toggle { display: flex; gap: 6px; flex-shrink: 0; }
+  .lang-toggle button { padding: 6px 12px; font-size: 13px; border-radius: 999px; border: 1px solid #52665A; background: #fff; color: #52665A; cursor: pointer; }
+  header .lang-toggle button { border-color: rgba(247,242,235,.6); background: transparent; color: #F7F2EB; }
+  .lang-toggle button.active { background: #52665A; color: #F7F2EB; font-weight: 700; }
+  header .lang-toggle button.active { background: #F7F2EB; color: #52665A; }
+  #login .lang-toggle { justify-content: center; margin-bottom: 6px; }
 </style>
 </head>
 <body>
 
 <div id="login">
-  <h1 style="color:#52665A;font-size:20px">CHIBI 管理画面</h1>
+  <div class="lang-toggle">
+    <button type="button" data-lang="ja">日本語</button>
+    <button type="button" data-lang="vi">Tiếng Việt</button>
+  </div>
+  <h1 id="loginTitle" style="color:#52665A;font-size:20px">CHIBI 管理画面</h1>
   <input id="key" type="password" placeholder="鍵（合言葉）を入力" autocomplete="current-password">
   <button id="loginBtn">開く</button>
   <div class="err" id="loginErr"></div>
@@ -55,7 +66,13 @@
 
 <div id="app" class="hidden">
   <header>
-    <h1>CHIBI NAIL SALON 管理画面</h1>
+    <div class="head-row">
+      <h1 id="appTitle">CHIBI NAIL SALON 管理画面</h1>
+      <div class="lang-toggle">
+        <button type="button" data-lang="ja">日本語</button>
+        <button type="button" data-lang="vi">Tiếng Việt</button>
+      </div>
+    </div>
     <div class="updated" id="updated"></div>
   </header>
   <main>
@@ -80,6 +97,123 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwUP68m2WnlDAhHotMnUC57aC
 
 var data = null;
 
+// ===== 言語切り替え（日本語／ベトナム語）=====
+// UI文言だけを翻訳する。顧客名・メニュー名などデータ由来の文字列はそのまま表示。
+var I18N = {
+  ja: {
+    loginTitle: 'CHIBI 管理画面',
+    appTitle: 'CHIBI NAIL SALON 管理画面',
+    keyPlaceholder: '鍵（合言葉）を入力',
+    open: '開く',
+    loading: '読み込み中…',
+    wrongKey: '鍵が違います',
+    timeout: '通信がタイムアウトしました',
+    connFail: '通信に失敗しました',
+    updated: '更新: ',
+    navBookings: '予約', navSales: '売上', navChannels: '媒体別', navCustomers: '顧客',
+    nextBooking: '次の予約',
+    bookings7: function (n) { return '今日から7日間の予約（' + n + '件）'; },
+    noBookings: '予約はありません',
+    honorific: ' 様',
+    salesOfMonth: function (m) { return m + 'の売上'; },
+    kpiSub: function (visits, avg, afterFee) { return visits + '件／客単価 ' + avg + '／手数料控除後 ' + afterFee; },
+    monthly: '月別推移',
+    monthMeta: function (visits, afterFee) { return visits + '件・控除後 ' + afterFee; },
+    totalSales: '統合売上（全媒体・全期間）',
+    feeTotalSub: function (fee, afterFee) { return '手数料合計 ' + fee + '／控除後 ' + afterFee; },
+    share: '構成比',
+    sales: '売上',
+    fee: '手数料',
+    afterFee: '控除後',
+    repeatRate: '再来店率',
+    repeatNote: '（初回から30日経った客）',
+    searchName: '名前で検索',
+    customerList: function (n) { return '顧客一覧（' + n + '名）'; },
+    lastVisit: '最終来店 ',
+    upcoming: function (n) { return '予約中 ' + n + '件'; },
+    times: function (n) { return n + '回'; },
+    noMatch: '該当なし'
+  },
+  vi: {
+    loginTitle: 'CHIBI - Quản lý',
+    appTitle: 'CHIBI NAIL SALON - Quản lý',
+    keyPlaceholder: 'Nhập mật khẩu',
+    open: 'Mở',
+    loading: 'Đang tải…',
+    wrongKey: 'Mật khẩu không đúng',
+    timeout: 'Kết nối quá thời gian, vui lòng thử lại',
+    connFail: 'Kết nối thất bại',
+    updated: 'Cập nhật: ',
+    navBookings: 'Lịch hẹn', navSales: 'Doanh thu', navChannels: 'Theo kênh', navCustomers: 'Khách hàng',
+    nextBooking: 'Lịch hẹn tiếp theo',
+    bookings7: function (n) { return 'Lịch hẹn 7 ngày tới (' + n + ' lịch)'; },
+    noBookings: 'Không có lịch hẹn',
+    honorific: '',
+    salesOfMonth: function (m) { return 'Doanh thu tháng này (' + m + ')'; },
+    kpiSub: function (visits, avg, afterFee) { return visits + ' lượt / Giá trung bình ' + avg + ' / Sau khi trừ phí ' + afterFee; },
+    monthly: 'Doanh thu theo tháng',
+    monthMeta: function (visits, afterFee) { return visits + ' lượt · Sau khi trừ phí ' + afterFee; },
+    totalSales: 'Tổng doanh thu (tất cả kênh, toàn bộ thời gian)',
+    feeTotalSub: function (fee, afterFee) { return 'Tổng phí ' + fee + ' / Sau khi trừ phí ' + afterFee; },
+    share: 'Tỷ lệ',
+    sales: 'Doanh thu',
+    fee: 'Phí',
+    afterFee: 'Sau khi trừ phí',
+    repeatRate: 'Tỷ lệ khách quay lại',
+    repeatNote: '(Khách đã qua 30 ngày từ lần đầu)',
+    searchName: 'Tìm theo tên',
+    customerList: function (n) { return 'Danh sách khách hàng (' + n + ' khách)'; },
+    lastVisit: 'Lần cuối ',
+    upcoming: function (n) { return 'Đang có ' + n + ' lịch hẹn'; },
+    times: function (n) { return n + ' lần'; },
+    noMatch: 'Không có kết quả'
+  }
+};
+
+function langStoreGet() {
+  try { return localStorage.getItem('chibiDashLang'); } catch (e) { /* GAS内など */ }
+  try { return sessionStorage.getItem('chibiDashLang'); } catch (e) { return null; }
+}
+function langStoreSet(v) {
+  try { localStorage.setItem('chibiDashLang', v); } catch (e) { /* GAS内など */ }
+  try { sessionStorage.setItem('chibiDashLang', v); } catch (e) { /* 無視 */ }
+}
+var lang = langStoreGet() === 'vi' ? 'vi' : 'ja';
+function t(key) {
+  var v = I18N[lang][key];
+  return v === undefined ? I18N.ja[key] : v;
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.title = t('loginTitle');
+  document.getElementById('loginTitle').textContent = t('loginTitle');
+  document.getElementById('appTitle').textContent = t('appTitle');
+  document.getElementById('key').placeholder = t('keyPlaceholder');
+  document.getElementById('loginBtn').textContent = t('open');
+  var navKeys = { bookings: 'navBookings', sales: 'navSales', channels: 'navChannels', customers: 'navCustomers' };
+  document.querySelectorAll('nav button').forEach(function (btn) {
+    btn.textContent = t(navKeys[btn.dataset.page]);
+  });
+  document.querySelectorAll('.lang-toggle button').forEach(function (btn) {
+    btn.classList.toggle('active', btn.dataset.lang === lang);
+  });
+  if (data) {
+    var search = document.getElementById('custSearch');
+    var q = search ? search.value : '';
+    render();
+    if (q) {
+      var input = document.getElementById('custSearch');
+      input.value = q;
+      input.dispatchEvent(new Event('input'));
+    }
+  }
+}
+function setLang(l) {
+  lang = l === 'vi' ? 'vi' : 'ja';
+  langStoreSet(lang);
+  applyLang();
+}
+
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -103,14 +237,14 @@ function fetchData(key, cb) {
   if (window.google && google.script && google.script.run) {
     var done = false;
     var timer = setTimeout(function () {
-      if (!done) { done = true; cb(null, '通信がタイムアウトしました'); }
+      if (!done) { done = true; cb(null, t('timeout')); }
     }, 30000);
     google.script.run
       .withSuccessHandler(function (payload) {
         if (!done) { done = true; clearTimeout(timer); cb(payload); }
       })
       .withFailureHandler(function () {
-        if (!done) { done = true; clearTimeout(timer); cb(null, '通信に失敗しました'); }
+        if (!done) { done = true; clearTimeout(timer); cb(null, t('connFail')); }
       })
       .chibiDashGetData(key);
     return;
@@ -119,16 +253,16 @@ function fetchData(key, cb) {
   var base = API_URL || window.location.href.split('?')[0];
   var name = 'chibiCb' + Date.now();
   var script = document.createElement('script');
-  var timer = setTimeout(function () { cleanup(); cb(null, '通信がタイムアウトしました'); }, 20000);
+  var timer = setTimeout(function () { cleanup(); cb(null, t('timeout')); }, 20000);
   function cleanup() { clearTimeout(timer); delete window[name]; script.remove(); }
   window[name] = function (payload) { cleanup(); cb(payload); };
-  script.onerror = function () { cleanup(); cb(null, '通信に失敗しました'); };
+  script.onerror = function () { cleanup(); cb(null, t('connFail')); };
   script.src = base + '?action=data&key=' + encodeURIComponent(key) + '&callback=' + name;
   document.body.appendChild(script);
 }
 
 function render() {
-  document.getElementById('updated').textContent = '更新: ' + data.generatedAt;
+  document.getElementById('updated').textContent = t('updated') + data.generatedAt;
   renderBookings(); renderSales(); renderChannels(); renderCustomers();
 }
 
@@ -137,14 +271,14 @@ function renderBookings() {
   var html = '';
   if (list.length) {
     var n = list[0];
-    html += '<div class="card"><h2>次の予約</h2><div class="big">' + esc(n.datetime.slice(5)) + '</div>'
-      + '<div class="sub">' + esc(n.name) + ' 様／' + esc(n.channel) + '／' + yen(n.amount) + '</div>'
+    html += '<div class="card"><h2>' + t('nextBooking') + '</h2><div class="big">' + esc(n.datetime.slice(5)) + '</div>'
+      + '<div class="sub">' + esc(n.name) + t('honorific') + '／' + esc(n.channel) + '／' + yen(n.amount) + '</div>'
       + '<div class="sub">' + esc(n.menu) + '</div></div>';
   }
-  html += '<div class="card"><h2>今日から7日間の予約（' + list.length + '件）</h2>';
-  if (!list.length) html += '<div class="sub">予約はありません</div>';
+  html += '<div class="card"><h2>' + t('bookings7')(list.length) + '</h2>';
+  if (!list.length) html += '<div class="sub">' + t('noBookings') + '</div>';
   list.forEach(function (b) {
-    html += '<div class="row"><div><div class="name">' + esc(b.datetime.slice(5)) + ' ' + esc(b.name) + ' 様</div>'
+    html += '<div class="row"><div><div class="name">' + esc(b.datetime.slice(5)) + ' ' + esc(b.name) + t('honorific') + '</div>'
       + '<div class="meta">' + esc(b.menu) + '</div></div>'
       + '<div>' + esc(b.channel) + '<br>' + yen(b.amount) + '</div></div>';
   });
@@ -156,14 +290,14 @@ function renderSales() {
   var d = data.dashboard || {};
   var html = '';
   if (d.kpi) {
-    html += '<div class="card"><h2>' + esc(d.kpi.month) + 'の売上</h2>'
+    html += '<div class="card"><h2>' + esc(t('salesOfMonth')(d.kpi.month)) + '</h2>'
       + '<div class="big">' + yen(d.kpi.sales) + '</div>'
-      + '<div class="sub">' + d.kpi.visits + '件／客単価 ' + yen(d.kpi.avg) + '／手数料控除後 ' + yen(d.kpi.afterFee) + '</div></div>';
+      + '<div class="sub">' + t('kpiSub')(d.kpi.visits, yen(d.kpi.avg), yen(d.kpi.afterFee)) + '</div></div>';
   }
-  html += '<div class="card"><h2>月別推移</h2>';
+  html += '<div class="card"><h2>' + t('monthly') + '</h2>';
   (d.months || []).forEach(function (m) {
     html += '<div class="row"><div class="name">' + esc(m.month) + '</div>'
-      + '<div>' + yen(m.sales) + ' <span class="meta">' + m.visits + '件・控除後 ' + yen(m.afterFee) + '</span></div></div>';
+      + '<div>' + yen(m.sales) + ' <span class="meta">' + t('monthMeta')(m.visits, yen(m.afterFee)) + '</span></div></div>';
   });
   html += '</div>';
   document.getElementById('page-sales').innerHTML = html;
@@ -173,16 +307,16 @@ function renderChannels() {
   var ch = (data.dashboard && data.dashboard.channels) || [];
   var total = ch.reduce(function (s, c) { return s + c.sales; }, 0);
   var fee = ch.reduce(function (s, c) { return s + c.fee; }, 0);
-  var html = '<div class="card"><h2>統合売上（全媒体・全期間）</h2>'
+  var html = '<div class="card"><h2>' + t('totalSales') + '</h2>'
     + '<div class="big">' + yen(total) + '</div>'
-    + '<div class="sub">手数料合計 ' + yen(fee) + '／控除後 ' + yen(total - fee) + '</div></div>';
+    + '<div class="sub">' + t('feeTotalSub')(yen(fee), yen(total - fee)) + '</div></div>';
   ch.forEach(function (c) {
     var pct = total ? Math.round(c.sales / total * 100) : 0;
-    html += '<div class="card"><h2>' + esc(c.channel) + '（構成比 ' + esc(fmtPct(c.share)) + '）</h2>'
+    html += '<div class="card"><h2>' + esc(c.channel) + '（' + t('share') + ' ' + esc(fmtPct(c.share)) + '）</h2>'
       + '<div class="bar-wrap"><div class="bar" style="width:' + pct + '%"></div></div>'
-      + '<div class="row"><div>売上</div><div>' + yen(c.sales) + '</div></div>'
-      + '<div class="row"><div>手数料（' + esc(fmtPct(c.feeRate)) + '）</div><div>' + yen(c.fee) + '</div></div>'
-      + '<div class="row"><div>控除後</div><div>' + yen(c.afterFee) + '</div></div></div>';
+      + '<div class="row"><div>' + t('sales') + '</div><div>' + yen(c.sales) + '</div></div>'
+      + '<div class="row"><div>' + t('fee') + '（' + esc(fmtPct(c.feeRate)) + '）</div><div>' + yen(c.fee) + '</div></div>'
+      + '<div class="row"><div>' + t('afterFee') + '</div><div>' + yen(c.afterFee) + '</div></div></div>';
   });
   document.getElementById('page-channels').innerHTML = html;
 }
@@ -191,22 +325,22 @@ function renderCustomers() {
   var d = data.dashboard || {};
   var html = '';
   if (d.repeat && d.repeat.rate) {
-    html += '<div class="card"><h2>再来店率</h2><div class="big">' + esc(fmtPct(d.repeat.rate)) + '</div>'
-      + '<div class="sub">（初回から30日経った客）</div></div>';
+    html += '<div class="card"><h2>' + t('repeatRate') + '</h2><div class="big">' + esc(fmtPct(d.repeat.rate)) + '</div>'
+      + '<div class="sub">' + t('repeatNote') + '</div></div>';
   }
-  html += '<input type="search" id="custSearch" placeholder="名前で検索">'
-    + '<div class="card"><h2>顧客一覧（' + (data.customers || []).length + '名）</h2><div id="custList"></div></div>';
+  html += '<input type="search" id="custSearch" placeholder="' + t('searchName') + '">'
+    + '<div class="card"><h2>' + t('customerList')((data.customers || []).length) + '</h2><div id="custList"></div></div>';
   document.getElementById('page-customers').innerHTML = html;
   var input = document.getElementById('custSearch');
   function draw() {
     var q = input.value.trim();
     var rows = (data.customers || []).filter(function (c) { return !q || c.name.indexOf(q) >= 0; });
     document.getElementById('custList').innerHTML = rows.map(function (c) {
-      return '<div class="row"><div><div class="name">' + esc(c.name) + ' 様</div>'
-        + '<div class="meta">' + esc(c.firstChannel) + '／最終来店 ' + esc(c.lastVisit)
-        + (c.upcoming ? '／予約中 ' + c.upcoming + '件' : '') + '</div></div>'
-        + '<div>' + c.totalVisits + '回</div></div>';
-    }).join('') || '<div class="sub">該当なし</div>';
+      return '<div class="row"><div><div class="name">' + esc(c.name) + t('honorific') + '</div>'
+        + '<div class="meta">' + esc(c.firstChannel) + '／' + t('lastVisit') + esc(c.lastVisit)
+        + (c.upcoming ? '／' + t('upcoming')(c.upcoming) : '') + '</div></div>'
+        + '<div>' + t('times')(c.totalVisits) + '</div></div>';
+    }).join('') || '<div class="sub">' + t('noMatch') + '</div>';
   }
   input.addEventListener('input', draw);
   draw();
@@ -223,10 +357,10 @@ document.querySelectorAll('nav button').forEach(function (btn) {
 
 function tryLogin(key) {
   var err = document.getElementById('loginErr');
-  err.textContent = '読み込み中…';
+  err.textContent = t('loading');
   fetchData(key, function (payload, message) {
     if (!payload || payload.error) {
-      err.textContent = message || '鍵が違います';
+      err.textContent = message || t('wrongKey');
       localStorage.removeItem('chibiDashKey');
       return;
     }
@@ -255,6 +389,11 @@ if ('serviceWorker' in navigator) {
 
 // 鍵はlocalStorageに保存するので、次回から入力不要。
 // 端末を他人に渡す時はブラウザのサイトデータを消すこと。
+document.querySelectorAll('.lang-toggle button').forEach(function (btn) {
+  btn.addEventListener('click', function () { setLang(btn.dataset.lang); });
+});
+applyLang();
+
 var saved = localStorage.getItem('chibiDashKey');
 if (saved) tryLogin(saved);
 </script>
