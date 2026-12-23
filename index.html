@@ -85,7 +85,16 @@ function esc(s) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
   });
 }
-function yen(n) { return '¥' + Number(n || 0).toLocaleString('ja-JP'); }
+function yen(n) { return '¥' + Math.round(Number(n || 0)).toLocaleString('ja-JP'); }
+// %表示の防御。窓口が古い版だと生の小数（0.2456…）が来るため、ここでも整形する
+function fmtPct(v) {
+  if (v === null || v === undefined || v === '') return '';
+  var s = String(v).trim();
+  if (!s || /%$/.test(s)) return s;
+  var n = parseFloat(s.replace(',', '.'));
+  if (isNaN(n)) return s;
+  return (Math.abs(n) <= 1 ? n * 100 : n).toFixed(1) + '%';
+}
 
 function fetchData(key, cb) {
   // GAS内（HtmlService）では google.script.run でサーバー関数を直接呼ぶ。
@@ -169,10 +178,10 @@ function renderChannels() {
     + '<div class="sub">手数料合計 ' + yen(fee) + '／控除後 ' + yen(total - fee) + '</div></div>';
   ch.forEach(function (c) {
     var pct = total ? Math.round(c.sales / total * 100) : 0;
-    html += '<div class="card"><h2>' + esc(c.channel) + '（構成比 ' + esc(c.share) + '）</h2>'
+    html += '<div class="card"><h2>' + esc(c.channel) + '（構成比 ' + esc(fmtPct(c.share)) + '）</h2>'
       + '<div class="bar-wrap"><div class="bar" style="width:' + pct + '%"></div></div>'
       + '<div class="row"><div>売上</div><div>' + yen(c.sales) + '</div></div>'
-      + '<div class="row"><div>手数料（' + esc(c.feeRate) + '）</div><div>' + yen(c.fee) + '</div></div>'
+      + '<div class="row"><div>手数料（' + esc(fmtPct(c.feeRate)) + '）</div><div>' + yen(c.fee) + '</div></div>'
       + '<div class="row"><div>控除後</div><div>' + yen(c.afterFee) + '</div></div></div>';
   });
   document.getElementById('page-channels').innerHTML = html;
@@ -182,7 +191,7 @@ function renderCustomers() {
   var d = data.dashboard || {};
   var html = '';
   if (d.repeat && d.repeat.rate) {
-    html += '<div class="card"><h2>再来店率</h2><div class="big">' + esc(d.repeat.rate) + '</div>'
+    html += '<div class="card"><h2>再来店率</h2><div class="big">' + esc(fmtPct(d.repeat.rate)) + '</div>'
       + '<div class="sub">（初回から30日経った客）</div></div>';
   }
   html += '<input type="search" id="custSearch" placeholder="名前で検索">'
