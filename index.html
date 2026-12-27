@@ -44,6 +44,9 @@
   .hidden { display: none; }
   header .head-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .lang-toggle { display: flex; gap: 6px; flex-shrink: 0; }
+  .range-toggle { display: flex; gap: 8px; margin-bottom: 12px; }
+  .range-toggle button { flex: 1; padding: 12px 0; font-size: 16px; border-radius: 999px; border: 1px solid #52665A; background: #fff; color: #52665A; cursor: pointer; }
+  .range-toggle button.active { background: #52665A; color: #F7F2EB; font-weight: 700; }
   .lang-toggle button { padding: 6px 12px; font-size: 13px; border-radius: 999px; border: 1px solid #52665A; background: #fff; color: #52665A; cursor: pointer; }
   header .lang-toggle button { border-color: rgba(247,242,235,.6); background: transparent; color: #F7F2EB; }
   .lang-toggle button.active { background: #52665A; color: #F7F2EB; font-weight: 700; }
@@ -113,6 +116,8 @@ var I18N = {
     navBookings: '予約', navSales: '売上', navChannels: '媒体別', navCustomers: '顧客',
     nextBooking: '次の予約',
     bookings7: function (n) { return '今日から7日間の予約（' + n + '件）'; },
+    bookingsToday: function (n) { return '今日の予約（' + n + '件）'; },
+    todayBtn: '当日', weekBtn: '1週間',
     noBookings: '予約はありません',
     honorific: ' 様',
     salesOfMonth: function (m) { return m + 'の売上'; },
@@ -147,6 +152,8 @@ var I18N = {
     navBookings: 'Lịch hẹn', navSales: 'Doanh thu', navChannels: 'Theo kênh', navCustomers: 'Khách hàng',
     nextBooking: 'Lịch hẹn tiếp theo',
     bookings7: function (n) { return 'Lịch hẹn 7 ngày tới (' + n + ' lịch)'; },
+    bookingsToday: function (n) { return 'Lịch hẹn hôm nay (' + n + ' lịch)'; },
+    todayBtn: 'Hôm nay', weekBtn: '7 ngày',
     noBookings: 'Không có lịch hẹn',
     honorific: '',
     salesOfMonth: function (m) { return 'Doanh thu tháng này (' + m + ')'; },
@@ -266,16 +273,26 @@ function render() {
   renderBookings(); renderSales(); renderChannels(); renderCustomers();
 }
 
+var bookingRange = 'today';
 function renderBookings() {
-  var list = data.bookings || [];
-  var html = '';
-  if (list.length) {
-    var n = list[0];
+  var all = data.bookings || [];
+  var todayStr = all.length ? null : null;
+  var now = new Date();
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  todayStr = now.getFullYear() + '/' + pad(now.getMonth() + 1) + '/' + pad(now.getDate());
+  var list = bookingRange === 'today'
+    ? all.filter(function (b) { return b.datetime.slice(0, 10) === todayStr; })
+    : all;
+  var html = '<div class="range-toggle">'
+    + '<button type="button" data-range="today" class="' + (bookingRange === 'today' ? 'active' : '') + '">' + t('todayBtn') + '</button>'
+    + '<button type="button" data-range="week" class="' + (bookingRange === 'week' ? 'active' : '') + '">' + t('weekBtn') + '</button></div>';
+  if (all.length) {
+    var n = all[0];
     html += '<div class="card"><h2>' + t('nextBooking') + '</h2><div class="big">' + esc(n.datetime.slice(5)) + '</div>'
       + '<div class="sub">' + esc(n.name) + t('honorific') + '／' + esc(n.channel) + '／' + yen(n.amount) + '</div>'
       + '<div class="sub">' + esc(n.menu) + '</div></div>';
   }
-  html += '<div class="card"><h2>' + t('bookings7')(list.length) + '</h2>';
+  html += '<div class="card"><h2>' + (bookingRange === 'today' ? t('bookingsToday')(list.length) : t('bookings7')(list.length)) + '</h2>';
   if (!list.length) html += '<div class="sub">' + t('noBookings') + '</div>';
   list.forEach(function (b) {
     html += '<div class="row"><div><div class="name">' + esc(b.datetime.slice(5)) + ' ' + esc(b.name) + t('honorific') + '</div>'
@@ -284,6 +301,9 @@ function renderBookings() {
   });
   html += '</div>';
   document.getElementById('page-bookings').innerHTML = html;
+  document.querySelectorAll('.range-toggle button').forEach(function (btn) {
+    btn.addEventListener('click', function () { bookingRange = btn.getAttribute('data-range'); renderBookings(); });
+  });
 }
 
 function renderSales() {
