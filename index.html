@@ -297,7 +297,7 @@ function renderBookings() {
   list.forEach(function (b) {
     html += '<div class="row"><div><div class="name">' + esc(b.datetime.slice(5)) + ' ' + esc(b.name) + t('honorific') + '</div>'
       + '<div class="meta">' + esc(b.menu) + '</div></div>'
-      + '<div>' + esc(b.channel) + '<br>' + yen(b.amount) + '</div></div>';
+      + '<div style="text-align:right;flex-shrink:0">' + esc(b.channel) + '<br>' + yen(b.amount) + '</div></div>';
   });
   html += '</div>';
   document.getElementById('page-bookings').innerHTML = html;
