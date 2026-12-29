@@ -149,6 +149,8 @@ var I18N = {
     taxAfterBlue: '控除後の利益見込み',
     taxMonthly: '月別',
     taxExpenseByCat: '経費の費目別合計',
+    taxMediaFee: '媒体手数料',
+    taxFeeCombined: '支払手数料（合算）',
     taxNote: '手数料はMINIMO・NAILIE・Squareの合計。その他経費は経費タブの手数料以外。'
   },
   vi: {
@@ -195,6 +197,8 @@ var I18N = {
     taxAfterBlue: 'Lợi nhuận dự kiến sau khấu trừ',
     taxMonthly: 'Theo tháng',
     taxExpenseByCat: 'Chi phí theo hạng mục',
+    taxMediaFee: 'Phí nền tảng',
+    taxFeeCombined: 'Phí thanh toán (tổng)',
     taxNote: 'Phí gồm MINIMO, NAILIE, Square. Chi phí khác là các khoản ngoài phí.'
   }
 };
@@ -416,6 +420,15 @@ function renderTax() {
   (tax.expenseByCategory || []).forEach(function (c) {
     html += '<div class="row"><div>' + esc(c.category) + '</div><div>' + yen(c.amount) + '</div></div>';
   });
+  var y0 = (tax.years || []).filter(function (y) { return y.sales || y.otherExpense; })[0];
+  if (y0 && y0.feeTotal) {
+    var payFee = 0;
+    (tax.expenseByCategory || []).forEach(function (c) { if (c.category === '支払手数料') payFee = c.amount; });
+    html += '<div class="row"><div><div class="name">' + t('taxMediaFee') + '</div>'
+      + '<div class="meta">MINIMO ' + yen(y0.feeMinimo) + '／NAILIE ' + yen(y0.feeNailie) + '／Square ' + yen(y0.feeSquare) + '</div></div>'
+      + '<div style="text-align:right;flex-shrink:0">' + yen(y0.feeTotal) + '</div></div>';
+    html += '<div class="row"><div class="name">' + t('taxFeeCombined') + '</div><div class="name">' + yen(payFee + y0.feeTotal) + '</div></div>';
+  }
   html += '</div>';
   document.getElementById('page-tax').innerHTML = html;
 }
