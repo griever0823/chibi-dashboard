@@ -270,7 +270,7 @@ function fmtMonthLabel(s) {
   if (!raw) return raw;
   var year = null, month = null, m;
   var en = { jan:1, feb:2, mar:3, apr:4, may:5, jun:6, jul:7, aug:8, sep:9, oct:10, nov:11, dec:12 };
-  if ((m = raw.match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\D*(\d{4})/i))) {
+  if ((m = raw.match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\D*(?:\d{1,2}\D+)?(\d{4})/i))) {
     month = en[m[1].toLowerCase()]; year = Number(m[2]);
   } else if ((m = raw.match(/(\d{4})\D{0,3}(1[0-2]|0?[1-9])(?!\d)/))) {
     year = Number(m[1]); month = Number(m[2]);
