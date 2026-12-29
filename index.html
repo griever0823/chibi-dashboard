@@ -83,12 +83,14 @@
     <section class="page" id="page-sales"></section>
     <section class="page" id="page-channels"></section>
     <section class="page" id="page-customers"></section>
+    <section class="page" id="page-tax"></section>
   </main>
   <nav>
     <button data-page="bookings" class="active">予約</button>
     <button data-page="sales">売上</button>
     <button data-page="channels">媒体別</button>
     <button data-page="customers">顧客</button>
+    <button data-page="tax">確定申告</button>
   </nav>
 </div>
 
@@ -113,7 +115,7 @@ var I18N = {
     timeout: '通信がタイムアウトしました',
     connFail: '通信に失敗しました',
     updated: '更新: ',
-    navBookings: '予約', navSales: '売上', navChannels: '媒体別', navCustomers: '顧客',
+    navBookings: '予約', navSales: '売上', navChannels: '媒体別', navCustomers: '顧客', navTax: '確定申告',
     nextBooking: '次の予約',
     bookings7: function (n) { return '今日から7日間の予約（' + n + '件）'; },
     bookingsToday: function (n) { return '今日の予約（' + n + '件）'; },
@@ -137,7 +139,17 @@ var I18N = {
     lastVisit: '最終来店 ',
     upcoming: function (n) { return '予約中 ' + n + '件'; },
     times: function (n) { return n + '回'; },
-    noMatch: '該当なし'
+    noMatch: '該当なし',
+    taxTitle: '確定申告（年合計）',
+    taxSales: '売上（総額）',
+    taxFee: '手数料合計',
+    taxOther: 'その他経費',
+    taxDiff: '差引（利益）',
+    taxBlue: '青色申告特別控除',
+    taxAfterBlue: '控除後の利益見込み',
+    taxMonthly: '月別',
+    taxExpenseByCat: '経費の費目別合計',
+    taxNote: '手数料はMINIMO・NAILIE・Squareの合計。その他経費は経費タブの手数料以外。'
   },
   vi: {
     loginTitle: 'CHIBI - Quản lý',
@@ -149,7 +161,7 @@ var I18N = {
     timeout: 'Kết nối quá thời gian, vui lòng thử lại',
     connFail: 'Kết nối thất bại',
     updated: 'Cập nhật: ',
-    navBookings: 'Lịch hẹn', navSales: 'Doanh thu', navChannels: 'Theo kênh', navCustomers: 'Khách hàng',
+    navBookings: 'Lịch hẹn', navSales: 'Doanh thu', navChannels: 'Theo kênh', navCustomers: 'Khách hàng', navTax: 'Thuế',
     nextBooking: 'Lịch hẹn tiếp theo',
     bookings7: function (n) { return 'Lịch hẹn 7 ngày tới (' + n + ' lịch)'; },
     bookingsToday: function (n) { return 'Lịch hẹn hôm nay (' + n + ' lịch)'; },
@@ -173,7 +185,17 @@ var I18N = {
     lastVisit: 'Lần cuối ',
     upcoming: function (n) { return 'Đang có ' + n + ' lịch hẹn'; },
     times: function (n) { return n + ' lần'; },
-    noMatch: 'Không có kết quả'
+    noMatch: 'Không có kết quả',
+    taxTitle: 'Khai thuế (tổng năm)',
+    taxSales: 'Doanh thu (tổng)',
+    taxFee: 'Tổng phí',
+    taxOther: 'Chi phí khác',
+    taxDiff: 'Chênh lệch (lợi nhuận)',
+    taxBlue: 'Khấu trừ đặc biệt (Aoiro)',
+    taxAfterBlue: 'Lợi nhuận dự kiến sau khấu trừ',
+    taxMonthly: 'Theo tháng',
+    taxExpenseByCat: 'Chi phí theo hạng mục',
+    taxNote: 'Phí gồm MINIMO, NAILIE, Square. Chi phí khác là các khoản ngoài phí.'
   }
 };
 
@@ -197,7 +219,7 @@ function applyLang() {
   document.getElementById('appTitle').textContent = t('appTitle');
   document.getElementById('key').placeholder = t('keyPlaceholder');
   document.getElementById('loginBtn').textContent = t('open');
-  var navKeys = { bookings: 'navBookings', sales: 'navSales', channels: 'navChannels', customers: 'navCustomers' };
+  var navKeys = { bookings: 'navBookings', sales: 'navSales', channels: 'navChannels', customers: 'navCustomers', tax: 'navTax' };
   document.querySelectorAll('nav button').forEach(function (btn) {
     btn.textContent = t(navKeys[btn.dataset.page]);
   });
@@ -270,7 +292,7 @@ function fetchData(key, cb) {
 
 function render() {
   document.getElementById('updated').textContent = t('updated') + data.generatedAt;
-  renderBookings(); renderSales(); renderChannels(); renderCustomers();
+  renderBookings(); renderSales(); renderChannels(); renderCustomers(); renderTax();
 }
 
 var bookingRange = 'today';
@@ -364,6 +386,38 @@ function renderCustomers() {
   }
   input.addEventListener('input', draw);
   draw();
+}
+
+function renderTax() {
+  var tax = data.tax || { months: [], years: [], expenseByCategory: [] };
+  var html = '';
+  (tax.years || []).forEach(function (y) {
+    if (!y.sales && !y.otherExpense) return;
+    var afterBlue = y.diff - 650000;
+    html += '<div class="card"><h2>' + esc(y.label) + ' ' + t('taxTitle') + '</h2>'
+      + '<div class="big">' + yen(y.diff) + '</div>'
+      + '<div class="sub">' + t('taxDiff') + '</div>'
+      + '<div class="row"><div>' + t('taxSales') + '</div><div>' + yen(y.sales) + '</div></div>'
+      + '<div class="row"><div>' + t('taxFee') + '</div><div>' + yen(y.feeTotal) + '</div></div>'
+      + '<div class="row"><div>' + t('taxOther') + '</div><div>' + yen(y.otherExpense) + '</div></div>'
+      + '<div class="row"><div>' + t('taxBlue') + '</div><div>' + yen(650000) + '</div></div>'
+      + '<div class="row"><div class="name">' + t('taxAfterBlue') + '</div><div class="name">' + yen(afterBlue) + '</div></div>'
+      + '<div class="sub">' + t('taxNote') + '</div></div>';
+  });
+  html += '<div class="card"><h2>' + t('taxMonthly') + '</h2>';
+  (tax.months || []).forEach(function (m) {
+    html += '<div class="row"><div><div class="name">' + esc(m.label) + '</div>'
+      + '<div class="meta">' + t('taxSales') + ' ' + yen(m.sales) + '／' + t('taxFee') + ' ' + yen(m.feeTotal)
+      + '／' + t('taxOther') + ' ' + yen(m.otherExpense) + '</div></div>'
+      + '<div style="text-align:right;flex-shrink:0">' + yen(m.diff) + '</div></div>';
+  });
+  html += '</div>';
+  html += '<div class="card"><h2>' + t('taxExpenseByCat') + '</h2>';
+  (tax.expenseByCategory || []).forEach(function (c) {
+    html += '<div class="row"><div>' + esc(c.category) + '</div><div>' + yen(c.amount) + '</div></div>';
+  });
+  html += '</div>';
+  document.getElementById('page-tax').innerHTML = html;
 }
 
 document.querySelectorAll('nav button').forEach(function (btn) {
