@@ -4,16 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CHIBI 管理画面</title>
-<meta name="theme-color" content="#52665A">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="CHIBI管理">
-<meta name="description" content="CHIBI NAIL SALON 管理画面">
-<meta name="robots" content="noindex, nofollow">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, "Hiragino Sans", sans-serif; background: #F7F2EB; color: #333; padding-bottom: 72px; }
@@ -95,10 +85,10 @@
 </div>
 
 <script>
-// 窓口URL（静的ホスティング版）: デプロイ済みGAS WebアプリのURL。
-// このURL自体は公開されても、鍵なしではデータは読めない。
-// 鍵はここに書かない。入力した鍵はこの端末のlocalStorageにだけ保存される。
-var API_URL = 'https://script.google.com/macros/s/AKfycbwUP68m2WnlDAhHotMnUC57aCWH2dEAGStih4AeNfnXn97cg2p3b44eTzOxXKHLNDiC/exec';
+// 窓口URL。GASのWebアプリとして公開する場合は空のままでよい
+// （google.script.run で直接サーバー関数を呼ぶため、URLは不要）。
+// 静的ホスティングに置く場合は、デプロイしたWebアプリのURLをここに入れる。
+var API_URL = '';
 
 var data = null;
 
@@ -405,8 +395,13 @@ function renderCustomers() {
     var q = input.value.trim();
     var rows = (data.customers || []).filter(function (c) { return !q || c.name.indexOf(q) >= 0; });
     document.getElementById('custList').innerHTML = rows.map(function (c) {
+      var parts = [];
+      if (c.minimoVisits) parts.push('MINIMO' + c.minimoVisits);
+      if (c.nailieVisits) parts.push('NAILIE' + c.nailieVisits);
+      if (c.instagramVisits) parts.push('Instagram' + c.instagramVisits);
+      var breakdown = parts.length ? parts.join('／') : esc(c.firstChannel);
       return '<div class="row"><div><div class="name">' + esc(c.name) + t('honorific') + '</div>'
-        + '<div class="meta">' + esc(c.firstChannel) + '／' + t('lastVisit') + esc(c.lastVisit)
+        + '<div class="meta">' + breakdown + '／' + t('lastVisit') + esc(c.lastVisit)
         + (c.upcoming ? '／' + t('upcoming')(c.upcoming) : '') + '</div></div>'
         + '<div>' + t('times')(c.totalVisits) + '</div></div>';
     }).join('') || '<div class="sub">' + t('noMatch') + '</div>';
@@ -471,11 +466,11 @@ function tryLogin(key) {
   fetchData(key, function (payload, message) {
     if (!payload || payload.error) {
       err.textContent = message || t('wrongKey');
-      localStorage.removeItem('chibiDashKey');
+      sessionStorage.removeItem('chibiDashKey');
       return;
     }
     data = payload;
-    localStorage.setItem('chibiDashKey', key);
+    sessionStorage.setItem('chibiDashKey', key);
     document.getElementById('login').classList.add('hidden');
     document.getElementById('app').classList.remove('hidden');
     render();
@@ -489,22 +484,12 @@ document.getElementById('key').addEventListener('keydown', function (e) {
   if (e.key === 'Enter') tryLogin(e.target.value.trim());
 });
 
-
-// PWA: Service Worker登録（Android Chromeの「アプリをインストール」条件）
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
-  });
-}
-
-// 鍵はlocalStorageに保存するので、次回から入力不要。
-// 端末を他人に渡す時はブラウザのサイトデータを消すこと。
 document.querySelectorAll('.lang-toggle button').forEach(function (btn) {
   btn.addEventListener('click', function () { setLang(btn.dataset.lang); });
 });
 applyLang();
 
-var saved = localStorage.getItem('chibiDashKey');
+var saved = sessionStorage.getItem('chibiDashKey');
 if (saved) tryLogin(saved);
 </script>
 </body>
