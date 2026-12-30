@@ -1,7 +1,7 @@
 // CHIBI管理画面 Service Worker
 // 目的はPWAインストール条件を満たすことと、画面ファイルのキャッシュ。
 // データ（GAS窓口への通信）はキャッシュしない。常に最新を取りに行く。
-var CACHE = 'chibi-dash-v1';
+var CACHE = 'chibi-dash-v2';
 var ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
